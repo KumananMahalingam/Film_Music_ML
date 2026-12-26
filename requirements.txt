@@ -1,3 +1,9 @@
 yt-dlp[default]
 supabase
 python-dotenv
+torch
+transformers
+pymupdf
+ollama
+numpy
+rapidfuzz

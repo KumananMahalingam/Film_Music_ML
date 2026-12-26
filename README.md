@@ -33,3 +33,45 @@ Files are saved as `downloads/<film>/<track number> - <track>.mp3`, with the tag
 Re-running is safe: tracks already in the table are skipped, and a title is never filled from two different albums. A failed track or title doesn't stop the run, and all failures are listed at the end.
 
 A full run is about 400 titles and roughly 8,000 tracks (around 28 GB), and takes more than a day at about 15 seconds per track.
+
+## Matching tracks to screenplays
+
+The `matching` package compares the downloaded score tracks with screenplay PDFs in `Script Library/`. It uses no training. A local Ollama model reads each screenplay and writes short descriptions of the music it calls for, and the CLAP music model [`laion/larger_clap_music`](https://huggingface.co/laion/larger_clap_music) scores how well each track fits each description.
+
+### Setup
+
+1. Complete the setup above. ffmpeg is also used here, to decode MP3s.
+2. Install [Ollama](https://ollama.com) and pull the model: `ollama pull qwen2.5:3b`. To use another model, set `OLLAMA_MODEL=<name>` in `.env`.
+3. The CLAP model (about 800 MB) downloads on first use. It runs on the GPU when PyTorch can see one, otherwise on the CPU. For an NVIDIA GPU, install a CUDA build of PyTorch from [pytorch.org](https://pytorch.org/get-started/locally/).
+
+### Run
+
+```
+python -m matching.run_all --test
+python -m matching.run_all
+python -m matching.run_all --from describe
+```
+
+Or run each step on its own:
+
+| Step | Command | Output |
+|---|---|---|
+| Pair films with screenplays | `python -m matching.screenplays` | `cache/screenplays.json`, `cache/screenplays/<film>.txt` |
+| 1. Embed tracks | `python -m matching.embed_tracks` | `cache/audio/<film>/<track>.npy` |
+| 2. Describe the music | `python -m matching.describe` | `cache/descriptions/<film>.json` |
+| 3. Rank tracks | `python -m matching.rank` | `results/top_matches.csv` |
+| 4. Evaluate | `python -m matching.evaluate` | `results/evaluation.csv`, `results/evaluation.md` |
+
+- `--test` uses 3 films (The Godfather, Schindler's List, Jurassic Park), with the tracks of 10 other screenplay films as distractors.
+- `--film NAME` limits a step to that film, using its `downloads/` folder name. It can be repeated.
+- `--force` redoes cached work.
+
+How it works:
+
+- **Pairing:** films are paired with screenplays by title. TV episodes, treatments, analyses and scanned PDFs without text are skipped. Character names come from the screenplay's character cues.
+- **Step 1:** each MP3 is decoded with ffmpeg, cut into 10 second clips, and embedded with CLAP. The clip vectors are averaged into one vector per track. A file that fails is logged to `cache/failed_tracks.txt` and the run continues.
+- **Step 2:** each screenplay is split into 8 parts, and the LLM writes one music description per part. The context window (`num_ctx`) is sized to fit each part, with a warning if a part has to be trimmed. Film-title words and character names are matched as whole words, ignoring common words; a description that uses one is regenerated once and then cleaned. The LLM also names the genre, which gives the genre-only baseline ("film score music for a crime drama film").
+- **Step 3:** every track in the pool is ranked against each description, and the top 5 go to the CSV. The pool is the tracks of every film with a screenplay.
+- **Step 4:** each track gets two scores for each screenplay: its mean similarity over all descriptions, and the average of its 2 best descriptions. The report shows where the film's own tracks rank under each score, and under the genre-only description, next to what a random ordering would give.
+
+The cache makes every step resumable. `cache/`, `results/`, the audio and `.env` are gitignored.
