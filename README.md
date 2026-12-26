@@ -1,6 +1,6 @@
 # Film_Music_ML
 
-A command-line tool that reads the Kaggle soundtrack CSV for the IMDb top 250 movies and TV series. For each song it finds a YouTube video, saves the audio as a tagged 128 kbps MP3 in `downloads/`, and records the labels in a Supabase `tracks` table.
+A command-line tool that takes the film and series names from the Kaggle soundtrack CSV (IMDb top 250 movies and TV series). For each title it finds the soundtrack album on YouTube Music, downloads every track as a tagged 128 kbps MP3, and records the tracks in a Supabase `tracks` table.
 
 ## Setup
 
@@ -12,21 +12,24 @@ A command-line tool that reads the Kaggle soundtrack CSV for the IMDb top 250 mo
    pip install -r requirements.txt
    ```
 3. Copy `.env.example` to `.env` and fill in `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` (Project Settings > API, using the service role / secret key). `.env` is gitignored, but `.env.example` is not, so never put real values in it.
-4. Apply the migration in `supabase/migrations/` with `supabase db push`, or paste it into the Supabase SQL editor. It creates the `tracks` table with row level security enabled.
+4. Apply the migrations in `supabase/migrations/` in order, with `supabase db push` or by pasting them into the Supabase SQL editor. They create the `tracks` table with row level security enabled.
 
 ## Usage
 
 ```
 python soundtrack_cli.py sound_track_imdb_top_250_movie_tv_series.csv --dry-run --limit 5
-python soundtrack_cli.py sound_track_imdb_top_250_movie_tv_series.csv --limit 1
+python soundtrack_cli.py sound_track_imdb_top_250_movie_tv_series.csv --film "Schindler's List" --film "The Godfather"
 python soundtrack_cli.py sound_track_imdb_top_250_movie_tv_series.csv
 ```
 
-- `--dry-run` searches YouTube and checks the database, but doesn't download or insert anything.
-- `--limit N` only processes the first N rows.
+- `--dry-run` finds each album and prints it (title, composer, track count) without downloading or inserting anything.
+- `--film NAME` only processes the named title. It can be repeated.
+- `--limit N` only processes the first N titles.
 
-Each song is looked up with the query `<song> <film> soundtrack`, and the first result is used. The tags are title = song, album = film, and artist = composer (the first non-NA value from `composed_by`, `music_by`, `written_by`, `written_performed_by`, `performed_by`). Files are saved as `downloads/<video_id>.mp3`, and `file_path` in the table holds that file name.
+For each title the tool searches YouTube Music albums for `<film> soundtrack` and uses the first of the top 5 albums that has the film's name in its title and at least 5 tracks, which skips one-track covers. The composer is the most common artist across the album's tracks. For films without an original score (for example Pulp Fiction), this is the song compilation album.
 
-Re-running the same CSV is safe, because videos already in the `tracks` table are skipped. If an insert fails, the MP3 stays in `downloads/` and is reused on the next run instead of being downloaded again. A failed row doesn't stop the run, and all failures are listed at the end.
+Files are saved as `downloads/<film>/<track number> - <track>.mp3`, with the tags title = track, album = score album, artist = composer and track = track number. Each table row holds `film`, `score` (the album title), `track_number`, `title`, `composer`, `file_path` (relative to `downloads/`) and `source_url`.
 
-A full run produces about 3,100 files (around 9 GB) and takes several hours.
+Re-running is safe: tracks already in the table are skipped, and a title is never filled from two different albums. A failed track or title doesn't stop the run, and all failures are listed at the end.
+
+A full run is about 400 titles and roughly 8,000 tracks (around 28 GB), and takes more than a day at about 15 seconds per track.
