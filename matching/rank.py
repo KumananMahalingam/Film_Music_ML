@@ -6,6 +6,7 @@ import json
 import numpy
 
 from matching import clap
+from matching.describe import clean_genre
 from matching.common import (
     DESCRIPTION_DIR, RESULTS_DIR, film_tracks, load_screenplays, make_parser, pool_films, query_films, vector_path,
 )
@@ -37,7 +38,13 @@ def load_descriptions(film):
     path = DESCRIPTION_DIR / (film + ".json")
     if not path.exists():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    result = json.loads(path.read_text(encoding="utf-8"))
+    genre = clean_genre(result["genre"])
+    if not genre:
+        genre = "drama"
+    result["genre"] = genre
+    result["genre_description"] = "film score music for a " + genre + " film"
+    return result
 
 
 def main():

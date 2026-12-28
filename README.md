@@ -36,13 +36,15 @@ A full run is about 400 titles and roughly 8,000 tracks (around 28 GB), and take
 
 ## Matching tracks to screenplays
 
-The `matching` package compares the downloaded score tracks with screenplay PDFs in `Script Library/`. It uses no training. A local Ollama model reads each screenplay and writes short descriptions of the music it calls for, and the CLAP music model [`laion/larger_clap_music`](https://huggingface.co/laion/larger_clap_music) scores how well each track fits each description.
+The `matching` package compares the downloaded score tracks with screenplay PDFs in `Script Library/`. It uses no training. A local Ollama model reads each screenplay and writes short descriptions of the music it calls for, and a CLAP model scores how well each track fits each description.
+
+The CLAP model is [`laion/larger_clap_music_and_speech`](https://huggingface.co/laion/larger_clap_music_and_speech). The intended [`laion/larger_clap_music`](https://huggingface.co/laion/larger_clap_music) loads without errors, but its Hugging Face weights turn every text into nearly the same vector: "music" and "dog barking" have a cosine similarity of 0.999, under both transformers 4.57 and 5.27. Its sibling has the same architecture and works. To try another model, set `CLAP_MODEL=<name>` in `.env`. Audio vectors are cached per model.
 
 ### Setup
 
 1. Complete the setup above. ffmpeg is also used here, to decode MP3s.
 2. Install [Ollama](https://ollama.com) and pull the model: `ollama pull qwen2.5:3b`. To use another model, set `OLLAMA_MODEL=<name>` in `.env`.
-3. The CLAP model (about 800 MB) downloads on first use. It runs on the GPU when PyTorch can see one, otherwise on the CPU. For an NVIDIA GPU, install a CUDA build of PyTorch from [pytorch.org](https://pytorch.org/get-started/locally/).
+3. The CLAP model (about 2 GB) downloads on first use. It runs on the GPU when PyTorch can see one, otherwise on the CPU. For an NVIDIA GPU, install a CUDA build of PyTorch from [pytorch.org](https://pytorch.org/get-started/locally/).
 
 ### Run
 
@@ -57,7 +59,7 @@ Or run each step on its own:
 | Step | Command | Output |
 |---|---|---|
 | Pair films with screenplays | `python -m matching.screenplays` | `cache/screenplays.json`, `cache/screenplays/<film>.txt` |
-| 1. Embed tracks | `python -m matching.embed_tracks` | `cache/audio/<film>/<track>.npy` |
+| 1. Embed tracks | `python -m matching.embed_tracks` | `cache/audio/<model>/<film>/<track>.npy` |
 | 2. Describe the music | `python -m matching.describe` | `cache/descriptions/<film>.json` |
 | 3. Rank tracks | `python -m matching.rank` | `results/top_matches.csv` |
 | 4. Evaluate | `python -m matching.evaluate` | `results/evaluation.csv`, `results/evaluation.md` |
@@ -68,10 +70,12 @@ Or run each step on its own:
 
 How it works:
 
-- **Pairing:** films are paired with screenplays by title. TV episodes, treatments, analyses and scanned PDFs without text are skipped. Character names come from the screenplay's character cues.
+- **Pairing:** films are paired with screenplays by title. TV episodes, treatments, analyses and scanned PDFs without text are skipped. `EXCLUDED_FILMS` in `matching/screenplays.py` drops Fargo and The Civil War, whose downloaded albums belong to a different work with the same title. Character names come from the screenplay's character cues.
 - **Step 1:** each MP3 is decoded with ffmpeg, cut into 10 second clips, and embedded with CLAP. The clip vectors are averaged into one vector per track. A file that fails is logged to `cache/failed_tracks.txt` and the run continues.
 - **Step 2:** each screenplay is split into 8 parts, and the LLM writes one music description per part. The context window (`num_ctx`) is sized to fit each part, with a warning if a part has to be trimmed. Film-title words and character names are matched as whole words, ignoring common words; a description that uses one is regenerated once and then cleaned. The LLM also names the genre, which gives the genre-only baseline ("film score music for a crime drama film").
 - **Step 3:** every track in the pool is ranked against each description, and the top 5 go to the CSV. The pool is the tracks of every film with a screenplay.
 - **Step 4:** each track gets two scores for each screenplay: its mean similarity over all descriptions, and the average of its 2 best descriptions. The report shows where the film's own tracks rank under each score, and under the genre-only description, next to what a random ordering would give.
+  - Some tracks score high for almost any description (CLAP "hubs"), which hides the film-specific signal. The `centered` methods subtract each track's average similarity to all screenplays' descriptions (or genres) before ranking.
+  - On the first 27 films this moved the mean percentile from about 48 (random is 50) to about 34 for descriptions, against about 41 for the centered genre baseline.
 
 The cache makes every step resumable. `cache/`, `results/`, the audio and `.env` are gitignored.

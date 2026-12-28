@@ -8,8 +8,15 @@ import pymupdf
 
 from matching.common import DOWNLOAD_DIR, SCREENPLAY_INDEX, SCRIPT_DIR, TEXT_CACHE_DIR, make_parser, normalize
 
-TV_EPISODE = re.compile(r"\bS\d{1,2}E\d{1,2}\b|\bepisode\b|\bpilot\b", re.IGNORECASE)
+TV_EPISODE = re.compile(r"\bS\d{1,2}E\d{1,2}\b|\bepisode\b|\bpilot\b|\s-\s\d{3}$", re.IGNORECASE)
+# "Show - Episode - Writer" with no "(Year)", the naming used for episode scripts.
+SERIES_NAMING = re.compile(r"^[^()]+ - [^()]+ - [^()]+$")
 NOT_A_SCREENPLAY = re.compile(r"\b(bibles?|analysis|treatment|outline|breakdown|coverage)\b", re.IGNORECASE)
+# The downloaded album belongs to a different work with the same title as the screenplay.
+EXCLUDED_FILMS = {
+    "Fargo": "the album is the 2014 TV series score, the screenplay is the 1996 film",
+    "The Civil War": "the album is the 1990 documentary, the screenplay is the 2024 film",
+}
 MIN_TEXT_CHARACTERS = 20000
 PAGE_NUMBER = re.compile(r"^\(?\d{1,3}[A-Z]?\.?\)?$")
 PAGE_NOISE = re.compile(r"^\(?(CONTINUED|MORE|CONT'D|CONTINUED:.*)\)?$", re.IGNORECASE)
@@ -42,6 +49,9 @@ def extract_text(path):
             if not line:
                 continue
             if PAGE_NUMBER.match(line) or PAGE_NOISE.match(line):
+                continue
+            # Some PDFs carry every line twice.
+            if lines and lines[-1] == line:
                 continue
             lines.append(line)
     document.close()
@@ -92,7 +102,7 @@ def find_candidates(films):
     candidates = {}
     for path in sorted(SCRIPT_DIR.rglob("*.pdf")):
         relative = str(path.relative_to(SCRIPT_DIR))
-        if TV_EPISODE.search(path.stem) or NOT_A_SCREENPLAY.search(relative):
+        if TV_EPISODE.search(path.stem) or SERIES_NAMING.match(path.stem) or NOT_A_SCREENPLAY.search(relative):
             continue
         film = by_key.get(normalize(title_from_filename(path.stem)))
         if film is None:
@@ -119,6 +129,10 @@ def main():
     candidates = find_candidates(films)
     unreadable = []
     for film in sorted(candidates):
+        if film in EXCLUDED_FILMS:
+            index.pop(film, None)
+            print(film + ": excluded (" + EXCLUDED_FILMS[film] + ")")
+            continue
         if film in index:
             continue
         chosen = None

@@ -1,7 +1,8 @@
 """Step 4: for each screenplay, report where its own film's tracks rank among all tracks in the pool.
 
-Three methods are compared: the mean similarity over the screenplay's descriptions, the average of each track's
-2 best descriptions, and a single genre-only description.
+Methods: the mean similarity over the screenplay's descriptions, the average of each track's 2 best descriptions,
+and a single genre-only description. The "centered" variants subtract each track's average similarity to every
+screenplay's descriptions (or genres), because some tracks score high for any description ("hubs").
 """
 
 import csv
@@ -13,19 +14,19 @@ from matching import clap
 from matching.common import RESULTS_DIR, load_screenplays, make_parser, pool_films, query_films
 from matching.rank import load_descriptions, load_pool
 
-METHODS = ["descriptions_mean", "descriptions_top2", "genre_only"]
+METHODS = ["descriptions_mean", "descriptions_top2", "descriptions_centered", "genre_only", "genre_centered"]
 COLUMNS = ["film", "method", "own_tracks", "pool_tracks", "best_rank", "median_rank", "mean_percentile", "top_10", "top_50"]
 
 
-def method_scores(descriptions, genre_description, matrix):
-    """One score per track for each method."""
-    similarities = clap.embed_texts(descriptions) @ matrix.T
+def method_scores(similarities, genre, description_hub, genre_hub):
+    """One score per track for each method, from the film's description and genre similarity rows."""
     best_two = numpy.sort(similarities, axis=0)[-2:]
-    genre = clap.embed_texts([genre_description]) @ matrix.T
     return {
         "descriptions_mean": similarities.mean(axis=0),
         "descriptions_top2": best_two.mean(axis=0),
-        "genre_only": genre[0],
+        "descriptions_centered": similarities.mean(axis=0) - description_hub,
+        "genre_only": genre,
+        "genre_centered": genre - genre_hub,
     }
 
 
@@ -128,12 +129,22 @@ def main():
     tracks, matrix = load_pool(pool_films(args, screenplays))
     pool_size = len(tracks)
 
-    rows = []
+    description_rows = {}
+    genre_rows = {}
     for film in query_films(args, screenplays):
         result = load_descriptions(film)
         if result is None or not result["descriptions"]:
             print(film + ": no descriptions yet (run matching.describe)")
             continue
+        description_rows[film] = clap.embed_texts(result["descriptions"]) @ matrix.T
+        genre_rows[film] = (clap.embed_texts([result["genre_description"]]) @ matrix.T)[0]
+    if not description_rows:
+        raise SystemExit("No descriptions to evaluate. Run: python -m matching.describe")
+    description_hub = numpy.concatenate(list(description_rows.values())).mean(axis=0)
+    genre_hub = numpy.stack(list(genre_rows.values())).mean(axis=0)
+
+    rows = []
+    for film in description_rows:
         own = set()
         for index in range(pool_size):
             if tracks[index]["film"] == film:
@@ -141,7 +152,7 @@ def main():
         if not own:
             print(film + ": none of its tracks are in the pool")
             continue
-        scores = method_scores(result["descriptions"], result["genre_description"], matrix)
+        scores = method_scores(description_rows[film], genre_rows[film], description_hub, genre_hub)
         for method in METHODS:
             rows.append(summarize(film, method, own_track_ranks(scores[method], own), pool_size))
         rows.append(random_expectation(film, len(own), pool_size))

@@ -139,6 +139,12 @@ def describe_part(film, number, part, pattern, warnings):
     return description
 
 
+def clean_genre(genre):
+    """Lowercase English letters only; the model sometimes slips into other scripts."""
+    genre = re.sub(r"[^a-z \-]", " ", genre.lower())
+    return " ".join(genre.split()[:3])
+
+
 def genre_of(film, text, pattern):
     middle = len(text) // 2
     excerpt = (
@@ -146,7 +152,7 @@ def genre_of(film, text, pattern):
         + text[middle:middle + GENRE_EXCERPT_CHARACTERS] + "\n[...]\n"
         + text[len(text) - GENRE_EXCERPT_CHARACTERS:]
     )
-    genre = clean(ask(GENRE_PROMPT.format(text=excerpt))).lower().strip(".")
+    genre = clean_genre(clean(ask(GENRE_PROMPT.format(text=excerpt))))
     if pattern is not None:
         genre = remove_banned(genre, pattern)
     genre = " ".join(genre.split()[:3])

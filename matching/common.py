@@ -13,7 +13,6 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 DOWNLOAD_DIR = PROJECT_DIR / "downloads"
 SCRIPT_DIR = PROJECT_DIR / "Script Library"
 CACHE_DIR = PROJECT_DIR / "cache"
-AUDIO_CACHE_DIR = CACHE_DIR / "audio"
 TEXT_CACHE_DIR = CACHE_DIR / "screenplays"
 DESCRIPTION_DIR = CACHE_DIR / "descriptions"
 SCREENPLAY_INDEX = CACHE_DIR / "screenplays.json"
@@ -21,8 +20,10 @@ FAILED_TRACKS = CACHE_DIR / "failed_tracks.txt"
 RESULTS_DIR = PROJECT_DIR / "results"
 
 load_dotenv(PROJECT_DIR / ".env")
-CLAP_MODEL = "laion/larger_clap_music"
+# The Hugging Face copy of laion/larger_clap_music maps every text to nearly the same vector, so its sibling is the default.
+CLAP_MODEL = os.environ.get("CLAP_MODEL", "laion/larger_clap_music_and_speech")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")
+AUDIO_CACHE_DIR = CACHE_DIR / "audio" / CLAP_MODEL.replace("/", "__")
 
 TEST_FILMS = ["The Godfather", "Schindler's List", "Jurassic Park"]
 TEST_DISTRACTORS = 10
