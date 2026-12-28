@@ -8,3 +8,4 @@ cache/
 results/
 linking/
 *.npy
+reports/
