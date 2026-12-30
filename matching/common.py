@@ -14,12 +14,19 @@ DOWNLOAD_DIR = PROJECT_DIR / "downloads"
 SCRIPT_DIR = PROJECT_DIR / "Script Library"
 CACHE_DIR = PROJECT_DIR / "cache"
 TEXT_CACHE_DIR = CACHE_DIR / "screenplays"
-DESCRIPTION_DIR = CACHE_DIR / "descriptions"
 SCREENPLAY_INDEX = CACHE_DIR / "screenplays.json"
 FAILED_TRACKS = CACHE_DIR / "failed_tracks.txt"
 RESULTS_DIR = PROJECT_DIR / "results"
 
 load_dotenv(PROJECT_DIR / ".env")
+# Prompt style for step 2: "original" (default), "palette", "caption" or "chain". Each style has its own
+# description cache and result files, so styles can be compared without overwriting each other.
+DESCRIPTION_STYLE = os.environ.get("DESCRIPTION_STYLE", "original").strip() or "original"
+DESCRIPTION_STYLES = ["original", "palette", "caption", "chain"]
+if DESCRIPTION_STYLE not in DESCRIPTION_STYLES:
+    raise SystemExit("Unknown DESCRIPTION_STYLE " + DESCRIPTION_STYLE + ". Styles: " + ", ".join(DESCRIPTION_STYLES))
+STYLE_SUFFIX = "" if DESCRIPTION_STYLE == "original" else "_" + DESCRIPTION_STYLE
+DESCRIPTION_DIR = CACHE_DIR / ("descriptions" + STYLE_SUFFIX)
 # The Hugging Face copy of laion/larger_clap_music maps every text to nearly the same vector, so its sibling is the default.
 CLAP_MODEL = os.environ.get("CLAP_MODEL", "laion/larger_clap_music_and_speech")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:3b")

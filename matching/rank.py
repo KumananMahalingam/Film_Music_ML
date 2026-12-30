@@ -8,7 +8,8 @@ import numpy
 from matching import clap
 from matching.describe import clean_genre
 from matching.common import (
-    DESCRIPTION_DIR, RESULTS_DIR, film_tracks, load_screenplays, make_parser, pool_films, query_films, vector_path,
+    DESCRIPTION_DIR, RESULTS_DIR, STYLE_SUFFIX, film_tracks, load_screenplays, make_parser, pool_films, query_films,
+    vector_path,
 )
 
 TOP_MATCHES = 5
@@ -55,7 +56,7 @@ def main():
     print("Pool: " + str(len(tracks)) + " tracks")
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    path = RESULTS_DIR / "top_matches.csv"
+    path = RESULTS_DIR / ("top_matches" + STYLE_SUFFIX + ".csv")
     with open(path, "w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(["film", "description_number", "description", "rank", "track_film", "track_title", "similarity"])

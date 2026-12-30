@@ -11,7 +11,7 @@ import statistics
 import numpy
 
 from matching import clap
-from matching.common import RESULTS_DIR, load_screenplays, make_parser, pool_films, query_films
+from matching.common import RESULTS_DIR, STYLE_SUFFIX, load_screenplays, make_parser, pool_films, query_films
 from matching.rank import load_descriptions, load_pool
 
 METHODS = ["descriptions_mean", "descriptions_top2", "descriptions_centered", "genre_only", "genre_centered"]
@@ -124,10 +124,16 @@ def markdown(rows):
 
 def main():
     parser = make_parser(__doc__)
+    parser.add_argument("--full-pool", action="store_true", help="Rank against every screenplay film's tracks, even with --film.")
+    parser.add_argument("--output", default="evaluation", help="Base name of the result files. Default: evaluation")
     args = parser.parse_args()
     screenplays = load_screenplays()
-    tracks, matrix = load_pool(pool_films(args, screenplays))
+    if args.full_pool:
+        tracks, matrix = load_pool(sorted(screenplays))
+    else:
+        tracks, matrix = load_pool(pool_films(args, screenplays))
     pool_size = len(tracks)
+    output = args.output + STYLE_SUFFIX
 
     description_rows = {}
     genre_rows = {}
@@ -158,13 +164,13 @@ def main():
         rows.append(random_expectation(film, len(own), pool_size))
 
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-    with open(RESULTS_DIR / "evaluation.csv", "w", newline="", encoding="utf-8") as handle:
+    with open(RESULTS_DIR / (output + ".csv"), "w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=COLUMNS)
         writer.writeheader()
         for row in rows:
             writer.writerow(row)
     report = markdown(rows)
-    (RESULTS_DIR / "evaluation.md").write_text(report, encoding="utf-8")
+    (RESULTS_DIR / (output + ".md")).write_text(report, encoding="utf-8")
     print(report)
 
 

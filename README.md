@@ -79,3 +79,26 @@ How it works:
   - On the first 27 films this moved the mean percentile from about 48 (random is 50) to about 34 for descriptions, against about 41 for the centered genre baseline.
 
 The cache makes every step resumable. `cache/`, `results/`, the audio and `.env` are gitignored.
+
+### Description prompt styles
+
+`DESCRIPTION_STYLE` in `.env` chooses the step 2 prompt: `original` (the default), `palette`, `caption` or `chain`. The non-original styles first ask for the sound of the whole score (era and setting, style, 4 to 6 instruments) and describe each part within it. They also retry once when a description uses an overused phrase such as "swells". Each style has its own cache (`cache/descriptions_<style>/`) and result files (`results/evaluation_<style>.*`), so styles don't overwrite each other.
+
+To compare styles on a few films against the whole pool, use `--full-pool` and a separate output name:
+
+```
+python -m matching.evaluate --film Jaws --film Psycho --full-pool --output evaluation_dev
+```
+
+## Generating music (experimental)
+
+The `generation` package generates music from the screenplay descriptions and scores it. The plan is in `reports/generation_plan.md`.
+
+| Command | Output |
+|---|---|
+| `python -m generation.split` | `cache/generation/split.json`: train, validation and test films, with franchises kept together, and excluded albums |
+| `python -m generation.zero_shot` | `cache/generated/musicgen-small/<film>/*.wav` and `manifest.csv`, from MusicGen-small on the CPU |
+| `python -m generation.score` | `results/generation_eval.md`, `generation_eval.csv`, `generation_clap.csv` |
+| `python -m generation.prior` | `results/prior_eval.md`, `prior_eval.csv`, `cache/generation/prior.pt` |
+
+MusicGen's weights are licensed CC-BY-NC 4.0, so the generated audio is for private, non-commercial use only.

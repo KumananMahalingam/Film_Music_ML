@@ -12,10 +12,14 @@ TV_EPISODE = re.compile(r"\bS\d{1,2}E\d{1,2}\b|\bepisode\b|\bpilot\b|\s-\s\d{3}$
 # "Show - Episode - Writer" with no "(Year)", the naming used for episode scripts.
 SERIES_NAMING = re.compile(r"^[^()]+ - [^()]+ - [^()]+$")
 NOT_A_SCREENPLAY = re.compile(r"\b(bibles?|analysis|treatment|outline|breakdown|coverage)\b", re.IGNORECASE)
-# The downloaded album belongs to a different work with the same title as the screenplay.
+# The downloaded album belongs to a different work than the screenplay (checked from the album tags).
 EXCLUDED_FILMS = {
     "Fargo": "the album is the 2014 TV series score, the screenplay is the 1996 film",
     "The Civil War": "the album is the 1990 documentary, the screenplay is the 2024 film",
+    "Casino": "the album is David Arnold's Casino Royale score",
+    "Network": "the album is SillyPost, Vol. 1 (Original Social Network Soundtrack)",
+    "The Usual Suspects": "the album is a TV murder-mystery theme collection",
+    "The Seventh Seal": "the album is Yasunori Mitsuda's Sailing to the World",
 }
 MIN_TEXT_CHARACTERS = 20000
 PAGE_NUMBER = re.compile(r"^\(?\d{1,3}[A-Z]?\.?\)?$")
