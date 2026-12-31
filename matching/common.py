@@ -19,10 +19,12 @@ FAILED_TRACKS = CACHE_DIR / "failed_tracks.txt"
 RESULTS_DIR = PROJECT_DIR / "results"
 
 load_dotenv(PROJECT_DIR / ".env")
-# Prompt style for step 2: "original" (default), "palette", "caption" or "chain". Each style has its own
-# description cache and result files, so styles can be compared without overwriting each other.
+# Prompt style for step 2: "original" (default), "palette", "caption", "chain" or "caption_only" (a caption
+# without the film-level palette). Each style has its own description cache and result files, so styles can
+# be compared without overwriting each other.
 DESCRIPTION_STYLE = os.environ.get("DESCRIPTION_STYLE", "original").strip() or "original"
-DESCRIPTION_STYLES = ["original", "palette", "caption", "chain"]
+DESCRIPTION_STYLES = ["original", "palette", "caption", "chain", "caption_only"]
+PALETTE_STYLES = ["palette", "caption", "chain"]
 if DESCRIPTION_STYLE not in DESCRIPTION_STYLES:
     raise SystemExit("Unknown DESCRIPTION_STYLE " + DESCRIPTION_STYLE + ". Styles: " + ", ".join(DESCRIPTION_STYLES))
 STYLE_SUFFIX = "" if DESCRIPTION_STYLE == "original" else "_" + DESCRIPTION_STYLE

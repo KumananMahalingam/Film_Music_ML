@@ -9,7 +9,8 @@ import ollama
 from rapidfuzz import fuzz
 
 from matching.common import (
-    DESCRIPTION_DIR, DESCRIPTION_STYLE, OLLAMA_MODEL, load_screenplays, make_parser, query_films, screenplay_text,
+    DESCRIPTION_DIR, DESCRIPTION_STYLE, OLLAMA_MODEL, PALETTE_STYLES, load_screenplays, make_parser, query_films,
+    screenplay_text,
 )
 
 PARTS = 8
@@ -78,6 +79,15 @@ CAPTION_PART_PROMPT = (
     "quiet\". Start with the instruments that lead, mostly from the overall sound, then the tempo, mood and "
     "intensity, separated by commas. No full sentence, no names, no plot events. Do not use these phrases: "
     "{stock}.\n\n"
+    "SCREENPLAY PART:\n{text}\n\n"
+    "Now write the music caption:"
+)
+CAPTION_ONLY_PROMPT = (
+    "You are helping a film composer. Below is part {number} of {total} of a screenplay, in story order.\n"
+    "Write a short music caption of 10 to 20 words for this part, like \"solo cello and harp, slow, mournful, "
+    "quiet\". Start with the instruments that lead, then the tempo, mood and intensity, separated by commas. "
+    "Choose instruments that fit the story's era, place and culture. No full sentence, no names, no plot "
+    "events. Do not use these phrases: {stock}.\n\n"
     "SCREENPLAY PART:\n{text}\n\n"
     "Now write the music caption:"
 )
@@ -187,6 +197,8 @@ def part_template(palette, previous):
     if DESCRIPTION_STYLE == "original":
         return PART_PROMPT, {}
     values = {"palette": palette, "stock": ", ".join(STOCK_PHRASES), "previous": ""}
+    if DESCRIPTION_STYLE == "caption_only":
+        return CAPTION_ONLY_PROMPT, {"stock": values["stock"]}
     if DESCRIPTION_STYLE == "palette":
         return PALETTE_PART_PROMPT, values
     if DESCRIPTION_STYLE == "chain":
@@ -278,7 +290,7 @@ def main():
         warnings = []
         descriptions = []
         palette = ""
-        if DESCRIPTION_STYLE != "original":
+        if DESCRIPTION_STYLE in PALETTE_STYLES:
             palette = palette_of(text, pattern)
             print(film + " palette: " + palette, flush=True)
         number = 0
