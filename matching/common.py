@@ -25,6 +25,8 @@ load_dotenv(PROJECT_DIR / ".env")
 DESCRIPTION_STYLE = os.environ.get("DESCRIPTION_STYLE", "original").strip() or "original"
 DESCRIPTION_STYLES = ["original", "palette", "caption", "chain", "caption_only"]
 PALETTE_STYLES = ["palette", "caption", "chain"]
+# Styles that produce short comma-separated captions instead of sentences.
+CAPTION_STYLES = ["caption", "chain", "caption_only"]
 if DESCRIPTION_STYLE not in DESCRIPTION_STYLES:
     raise SystemExit("Unknown DESCRIPTION_STYLE " + DESCRIPTION_STYLE + ". Styles: " + ", ".join(DESCRIPTION_STYLES))
 STYLE_SUFFIX = "" if DESCRIPTION_STYLE == "original" else "_" + DESCRIPTION_STYLE

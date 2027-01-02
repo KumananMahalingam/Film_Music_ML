@@ -9,8 +9,8 @@ import ollama
 from rapidfuzz import fuzz
 
 from matching.common import (
-    DESCRIPTION_DIR, DESCRIPTION_STYLE, OLLAMA_MODEL, PALETTE_STYLES, load_screenplays, make_parser, query_films,
-    screenplay_text,
+    CAPTION_STYLES, DESCRIPTION_DIR, DESCRIPTION_STYLE, OLLAMA_MODEL, PALETTE_STYLES, load_screenplays, make_parser,
+    query_films, screenplay_text,
 )
 
 PARTS = 8
@@ -22,6 +22,10 @@ MAX_CONTEXT = 32768
 GENRE_EXCERPT_CHARACTERS = 4000
 DUPLICATE_SIMILARITY = 85
 MIN_DESCRIPTION_WORDS = 6
+# Short captions share most of their words, so token_set_ratio would call "timpani, brass, slow, tense" a
+# duplicate of "timpani, brass, fast, tense, mysterious". Caption styles only drop near-identical strings.
+CAPTION_DUPLICATE_SIMILARITY = 95
+MIN_CAPTION_WORDS = 4
 # Anything outside Latin letters and common typographic punctuation.
 OTHER_SCRIPT = re.compile(r"[^\x00-\u024f\u2018-\u201f\u2013\u2014\u2026]")
 STOPWORDS = set([
@@ -225,8 +229,9 @@ def describe_part(film, number, part, pattern, warnings, palette="", previous=""
             warnings.append(film + " part " + str(number) + ": names removed after a retry")
     if DESCRIPTION_STYLE != "original" and STOCK_PATTERN.search(description):
         warnings.append(film + " part " + str(number) + ": kept an overused phrase after a retry")
-    if len(description.split()) < MIN_DESCRIPTION_WORDS:
-        warnings.append(film + " part " + str(number) + ": dropped a description that was too short")
+    minimum = MIN_CAPTION_WORDS if DESCRIPTION_STYLE in CAPTION_STYLES else MIN_DESCRIPTION_WORDS
+    if len(description.split()) < minimum:
+        warnings.append(film + " part " + str(number) + ": dropped a description that was too short: " + description)
         return None
     return description
 
@@ -267,7 +272,10 @@ def genre_of(film, text, pattern):
 
 def is_duplicate(description, kept):
     for other in kept:
-        if fuzz.token_set_ratio(description, other) >= DUPLICATE_SIMILARITY:
+        if DESCRIPTION_STYLE in CAPTION_STYLES:
+            if fuzz.ratio(description.lower(), other.lower()) >= CAPTION_DUPLICATE_SIMILARITY:
+                return True
+        elif fuzz.token_set_ratio(description, other) >= DUPLICATE_SIMILARITY:
             return True
     return False
 
@@ -306,7 +314,7 @@ def main():
             if description is None:
                 continue
             if is_duplicate(description, descriptions):
-                warnings.append(film + " part " + str(number) + ": dropped a near-duplicate description")
+                warnings.append(film + " part " + str(number) + ": dropped a near-duplicate description: " + description)
                 continue
             descriptions.append(description)
         if len(descriptions) < 5:
